@@ -1,9 +1,9 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Live Scores</title><meta name="theme-color" content="#0d0f14">
+<title>Sports</title><meta name="theme-color" content="#0d0f14">
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icons/icon-180.png"><link rel="icon" href="icons/icon-192.png" type="image/png">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Scores">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Sports">
 <style>
 :root{--bg:#0d0f14;--card:#171a22;--line:#262a35;--tx:#e8eaf0;--mut:#8b91a1;--acc:#3b82f6;--live:#ef4444;--win:#fff}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:15px -apple-system,system-ui,sans-serif;padding-bottom:calc(64px + env(safe-area-inset-bottom))}
@@ -27,7 +27,7 @@ table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:ta
 .star{background:none;border:0;color:#fbbf24;font-size:20px;cursor:pointer}.x{float:right;background:var(--card);border:0;color:var(--tx);border-radius:50%;width:30px;height:30px;font-size:16px}
 .src{color:#93c5fd;font-weight:600}.rz{background:#7f1d1d;color:#fecaca;font-size:11px;font-weight:700;padding:2px 6px;border-radius:5px}.feed{max-height:340px;overflow:auto;padding:4px 10px}.pl{padding:6px 0;border-bottom:1px solid var(--line);font-size:13px}.pl.sc{border-left:3px solid #f59e0b;padding-left:6px}.lnk{color:#93c5fd;cursor:pointer}.empty{text-align:center;color:var(--mut);padding:30px 10px}.lb td{text-align:left}
 </style></head><body>
-<header><h1><span id="ttl">Scores</span><span id="pl"></span><span style="flex:1"></span><span id="upd" class="mut"></span></h1><div id="hdr"></div></header>
+<header><h1><span id="ttl">Sports</span><span id="pl"></span><span style="flex:1"></span><span id="upd" class="mut"></span></h1><div id="hdr"></div></header>
 <main id="app"></main><div id="sheet"><div class="in" id="sheetIn"></div></div>
 <nav id="nav"></nav>
 <script>
@@ -187,7 +187,7 @@ function header(){const chips=S.tab==='mine'?'<div class="chips"><button class="
  const d=S.date?new Date(+S.date.slice(0,4),+S.date.slice(4,6)-1,+S.date.slice(6)):new Date();
  const bar=S.tab==='scores'?`<div class="bar"><button data-d="-1">‹</button><input type="date" id="dp" value="${d.toISOString?ymd(d).replace(/(\d{4})(\d\d)(\d\d)/,'$1-$2-$3'):''}"><button data-d="1">›</button><button data-d="0">Today</button></div>`:'';
  const cfs=(S.tab==='scores'&&CONF[S.lg])?`<div class="chips" id="cfs">${CONF[S.lg].map(([id,name])=>`<button class="chip ${confSel(LG[S.lg])===id?'on':''}" data-cf="${id}">${esc(name)}</button>`).join('')}</div>`:'';
- document.getElementById('hdr').innerHTML=chips+bar+cfs;document.getElementById('ttl').textContent=TABS.find(t=>t[0]===S.tab)[2];
+ document.getElementById('hdr').innerHTML=chips+bar+cfs;
  document.getElementById('nav').innerHTML=TABS.map(t=>`<button class="${t[0]===S.tab?'on':''}" data-tab="${t[0]}"><b>${t[1]}</b>${t[2]}</button>`).join('');const on=document.querySelector('#lgs .on');on&&on.scrollIntoView({inline:'center',block:'nearest'});const onc=document.querySelector('#cfs .on');onc&&onc.scrollIntoView({inline:'center',block:'nearest'})}
 let seq=0;async function render(soft){const my=++seq;const app=document.getElementById('app');if(!soft){header();app.innerHTML='<div class="empty">Loading…</div>'}S.stale=null;
  let h;try{h=await({mine:vMine,scores:vScores,news:vNews,stand:vStand}[S.tab])()}catch(e){h=`<div class="empty">⚠️ Couldn't load data${navigator.onLine?'':' — you\'re offline'}.<br><br><button class="chip" onclick="render()">Retry</button></div>`;S.live=false}
