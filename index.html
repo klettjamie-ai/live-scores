@@ -26,6 +26,7 @@ nav button{flex:1;background:none;border:0;color:var(--mut);padding:9px 0 7px;fo
 table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}td,th{padding:4px 3px;text-align:center;border-bottom:1px solid var(--line)}td:first-child,th:first-child{text-align:left}
 .star{background:none;border:0;color:#fbbf24;font-size:20px;cursor:pointer}.x{float:right;background:var(--card);border:0;color:var(--tx);border-radius:50%;width:30px;height:30px;font-size:16px}
 .src{color:#93c5fd;font-weight:600}.rz{background:#7f1d1d;color:#fecaca;font-size:11px;font-weight:700;padding:2px 6px;border-radius:5px}.feed{max-height:340px;overflow:auto;padding:4px 10px}.pl{padding:6px 0;border-bottom:1px solid var(--line);font-size:13px}.pl.sc{border-left:3px solid #f59e0b;padding-left:6px}.lnk{color:#93c5fd;cursor:pointer}.empty{text-align:center;color:var(--mut);padding:30px 10px}.lb td{text-align:left}
+.po td{padding:5px 3px}.po td.sd{text-align:center;width:22px;font-weight:700;color:var(--mut)}.po tr.sub td{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:#93c5fd;border-bottom:1px solid var(--line);padding-top:9px;border-left:3px solid var(--acc)}.po tr.sub.o td{color:var(--mut);border-left-color:#3f3f46}.po tr.out td{color:var(--mut)}.po tr.out img{opacity:.55}.po td.tgc{text-align:right;white-space:nowrap;font-size:12px}.tg{display:inline-block;font-size:10px;font-weight:700;padding:1px 6px;border-radius:5px;letter-spacing:.04em}.tg.bye{background:#14532d;color:#bbf7d0}.cz{font-size:10px;font-weight:700;color:#93c5fd;margin-left:2px}.cz.e{color:#f87171}.legend{font-size:12px;line-height:1.45;margin:4px 2px 8px}.legend b{color:var(--tx)}
 </style></head><body>
 <header><h1><span id="ttl">Sports</span><span id="pl"></span><span style="flex:1"></span><span id="upd" class="mut"></span></h1><div id="hdr"></div></header>
 <main id="app"></main><div id="sheet"><div class="in" id="sheetIn"></div></div>
@@ -85,14 +86,50 @@ async function vNews(){const lg=LG[S.lg];const items=await newsItems(lg);const s
  const shown=S.src?items.filter(i=>i.source===S.src||(i.also||[]).includes(S.src)):items;
  return `<div class="chips" style="margin-bottom:6px"><button class="chip ${!S.src?'on':''}" data-src="">All sources</button>${srcs.map(x=>`<button class="chip ${S.src===x?'on':''}" data-src="${esc(x)}">${esc(x)}</button>`).join('')}</div>`+(shown.length?shown.slice(0,80).map(itemHTML).join(''):'<div class="empty">No headlines.</div>')}
 function groups(n,acc=[]){if(n.standings&&n.standings.entries)acc.push(n);(n.children||[]).forEach(c=>groups(c,acc));return acc}
-async function vStand(){const lg=LG[S.lg];const college=lg.id==='cfb'||lg.id==='cbb';const views=college?[]:['Division','Conference','League'];const v=college?'Conference':(views.includes(S.sv)?S.sv:'Division');
+// ---- playoff picture
+const sv_=(e,k)=>{const x=e.stats.find(x=>x.name===k);return x?+x.value||0:0},dv_=(e,k)=>{const x=e.stats.find(x=>x.name===k);return x&&x.displayValue!=null?String(x.displayValue):''};
+const rec_=e=>{const m=/^(\d+)-(\d+)(?:-(\d+))?/.exec(dv_(e,'overall'));return m?{w:+m[1],l:+m[2],t:+(m[3]||0)}:{w:sv_(e,'wins'),l:sv_(e,'losses'),t:sv_(e,'ties')}};
+const back_=(e,L)=>{const a=rec_(e),b=rec_(L),g=(((b.w+b.t/2)-(a.w+a.t/2))+((a.l+a.t/2)-(b.l+b.t/2)))/2;return g<=0?'Even':(g%1?g.toFixed(1):g)+' back'};
+const trend_=t=>!t||t==='-'?'<span class="mut">—</span>':`<span style="color:${t[0]==='+'?'#4ade80':'#f87171'}">${t[0]==='+'?'▲':'▼'}${esc(t.slice(1))}</span>`;
+const poLogo=u=>u?`<img src="${esc(u)}" style="width:18px;height:18px;vertical-align:-4px;margin-right:4px" loading="lazy" alt="">`:'';
+function poTable(lg,rows,sections,last){const leg=sections.leg;let h='<table class="stand po"><tr><th>#</th><th style="text-align:left">Team</th><th>Rec</th><th>'+(sections.mv||'Strk')+'</th><th></th></tr>';const L=rows.find(r=>r.seed===last);
+ sections.forEach(sec=>{const part=rows.filter(r=>r.seed>=sec.from&&r.seed<=sec.to);if(!part.length)return;
+  h+=`<tr class="sub ${sec.out?'o':''}"><td colspan="5">${esc(sec.title)}</td></tr>`;
+  part.forEach(r=>{const e=r.e,c=r.clinch;if(c&&r.clinchDesc)leg[c]=r.clinchDesc;
+   const tag=r.tag||(sec.byes&&r.seed<=sec.byes?'<span class="tg bye">BYE</span>':sec.out&&L&&e?`<span class="mut">${back_(e,L.e)}</span>`:'');
+   h+=`<tr class="${sec.out||c==='e'?'out':''}"><td class="sd">${r.seed}</td><td style="text-align:left;white-space:nowrap">${poLogo(r.logo)}${tlink(lg.id,r.id,r.abbr)}${c?`<sup class="cz${c==='e'?' e':''}">${esc(c)}</sup>`:''}</td><td>${esc(r.rec)}</td><td>${r.strk}</td><td class="tgc">${tag}</td></tr>`})});
+ return h+'</table>'}
+async function vPO(lg){
+ if(lg.id==='cfb'||lg.id==='cbb')return poRank(lg);
+ const url=API2+lg.path+'/standings';let d=await getJ(url,300e3);
+ const seeded=x=>groups(x).some(g=>g.standings.entries.some(e=>sv_(e,'playoffSeed')>0&&(rec_(e).w+rec_(e).l)>0));
+ if(!seeded(d)&&d.season&&d.season.year){try{const p=await getJ(url+'?season='+(d.season.year-1),3600e3);if(seeded(p))d=p}catch(e){}}
+ const gs=groups(d).filter(g=>g.standings.entries.some(e=>sv_(e,'playoffSeed')>0));if(!gs.length)return '<div class="empty">No playoff picture available yet.</div>';
+ const all=[].concat(...gs.map(g=>g.standings.entries)),final=lg.id==='mlb'&&all.every(e=>sv_(e,'gamesPlayed')>=161),yr=gs[0].standings.seasonDisplayName||'';
+ const C={nfl:{last:7,note:'7 seeds per conference: 4 division leaders and 3 wild cards. Only the #1 seed gets a first-round bye.',s:[{from:1,to:4,title:'Division leaders · #1 seed gets the bye',byes:1},{from:5,to:7,title:'Wild cards'},{from:8,to:10,title:'In the hunt',out:true}]},
+  nba:{last:10,note:'Top 6 seeds are in. Seeds 7–10 play the Play-In Tournament for the last two spots.',s:[{from:1,to:6,title:'Playoff spots'},{from:7,to:10,title:'Play-In · 7 v 8, 9 v 10'},{from:11,to:15,title:'Outside',out:true}]},
+  mlb:{last:6,note:'6 teams per league: 3 division winners and 3 wild cards. The top 2 seeds get a first-round bye.',s:[{from:1,to:3,title:'Division winners · top 2 get byes',byes:2},{from:4,to:6,title:'Wild cards · 4 v 5, 3 v 6'},{from:7,to:8,title:final?'Just missed':'In the hunt',out:true}]}}[lg.id];
+ if(!C)return '<div class="empty">No playoff picture for this league.</div>';
+ const leg={};const secs=C.s.map(x=>x);secs.leg=leg;
+ const body=gs.map(g=>{const rows=g.standings.entries.map(e=>{const cl=e.stats.find(x=>x.name==='clincher'),logo=e.team.logos&&e.team.logos[0]&&e.team.logos[0].href;return {e,seed:sv_(e,'playoffSeed'),id:e.team.id,abbr:e.team.abbreviation||e.team.shortDisplayName,logo,rec:dv_(e,'overall')||(rec_(e).w+'-'+rec_(e).l),strk:esc(dv_(e,'streak')),clinch:cl?String(cl.displayValue||'').trim():'',clinchDesc:cl&&cl.description}}).filter(r=>r.seed>0).sort((a,b)=>a.seed-b.seed);
+  return `<div class="sec">${esc(g.name)}</div><div class="card" style="padding:4px 8px">${poTable(lg,rows,secs,C.last)}</div>`}).join('');
+ const lk=Object.keys(leg),lgd=lk.length?`<div class="mut legend">${lk.map(k=>`<b>${esc(k)}</b> ${esc(leg[k].replace(/^Clinched /,'Clinched '))}`).join(' · ')}</div>`:'';
+ return `<div class="mut legend" style="margin-top:2px"><b style="color:var(--tx)">${esc(lg.name)} playoff picture</b>${yr?' · '+esc(yr)+(final?' final seeding':''):''}<br>${esc(C.note)}</div>`+body+lgd+(final?'<div class="mut legend">Regular season is over. Showing the final seeding.</div>':'')}
+async function poRank(lg){const cf=lg.id==='cfb',d=await getJ(API+lg.path+'/rankings',300e3),rs=d.rankings||[],cfp=cf?rs.find(r=>r.type==='cfp'):null,r=cfp||rs.find(r=>r.type==='ap')||rs[0];
+ if(!r||!(r.ranks||[]).length)return '<div class="empty">No rankings available yet.</div>';
+ const rows=r.ranks.map(k=>({e:null,seed:k.current,id:k.team.id,abbr:k.team.abbreviation||k.team.nickname,logo:k.team.logo||(k.team.logos&&k.team.logos[0]&&k.team.logos[0].href),rec:k.recordSummary||'',strk:trend_(k.trend),tag:cf&&k.current>4&&k.current<=12?`<span class="mut">vs #${17-k.current}</span>`:''}));
+ const secs=cf?[{from:1,to:4,title:'Top 4 · first-round bye',byes:4},{from:5,to:12,title:'In the field · first round (5 v 12, 6 v 11, 7 v 10, 8 v 9)'},{from:13,to:16,title:'First four out',out:true}]:[{from:1,to:25,title:r.name||'Top 25'}];secs.leg={};secs.mv='Move';
+ const head=`<div class="mut legend" style="margin-top:2px"><b style="color:var(--tx)">${cf?(cfp?'Projected 12-team CFP field':'Projected CFP field (AP poll)'):esc(r.name||'Top 25')}</b> · ${esc(r.shortHeadline||r.headline||'')}${r.date?' · '+dt(r.date):''}<br>${cf?(cfp?'Based on the CFP committee rankings. Seeds 1–4 get byes; 5–12 play in round one. Conference champions are guaranteed spots, so this can shift after championship weekend.':'The CFP committee has not released rankings yet, so this uses the AP poll. Conference champions are guaranteed spots.'):'College basketball has no playoff seeding yet, so this shows the latest poll.'}</div>`;
+ return head+`<div class="card" style="padding:4px 8px">${poTable(lg,rows,secs,cf?12:0)}</div>`}
+async function vStand(){const lg=LG[S.lg];const college=lg.id==='cfb'||lg.id==='cbb';const views=college?['Conference','Playoffs']:['Division','Conference','League','Playoffs'];const v=views.includes(S.sv)?S.sv:views[0];
+ const tog=`<div class="chips" style="margin-bottom:4px">${views.map(x=>`<button class="chip ${x===v?'on':''}" data-sv="${x}">${x==='Playoffs'&&lg.id==='cbb'?'Top 25':x}</button>`).join('')}</div>`;
+ if(v==='Playoffs')return tog+await vPO(lg);
  const d=await getJ(API2+lg.path+'/standings'+(v==='Division'?'?level=3':''),300e3);let gs=groups(d);if(!gs.length)return '<div class="empty">No standings available.</div>';
  if(v==='League')gs=[{name:d.name||lg.name,standings:{entries:[].concat(...gs.map(g=>g.standings.entries))}}];
  const st=(e,...ns)=>{for(const n of ns){const x=e.stats.find(x=>x.name===n||x.type===n);if(x)return x}return null},ov=e=>{const x=e.stats.find(x=>x.type==='total'||x.name==='overall');const m=x&&/^(\d+)-(\d+)(?:-(\d+))?/.exec(x.displayValue||'');return m?{wins:+m[1],losses:+m[2],ties:+(m[3]||0)}:null},num=(e,n)=>{const o=(n==='wins'||n==='losses'||n==='ties')&&ov(e);if(o)return o[n];const x=st(e,n);return x?+x.value||0:0};
  const cols=[['W',e=>num(e,'wins')],['L',e=>num(e,'losses')]].concat(lg.id==='nfl'?[['T',e=>num(e,'ties')]]:[]).concat([['PCT',e=>{const w=num(e,'wins'),l=num(e,'losses'),t=num(e,'ties');return w+l+t?(((w+t/2)/(w+l+t)).toFixed(3)).replace(/^0/,''):''}],['GB',(e,top)=>{const g=((num(top,'wins')-num(e,'wins'))+(num(e,'losses')-num(top,'losses')))/2;return g<=0?'—':g}],['STRK',e=>{const x=st(e,'streak');return x?x.displayValue:''}],
   college?['CONF',e=>{const x=st(e,'vs. Conf.','vsconf');return x?x.displayValue:''}]:['DIV',e=>{const x=st(e,'divisionRecord','vs. Div.','vsdiv');return x?x.displayValue:''}]]);
  const pct=e=>{const w=num(e,'wins'),l=num(e,'losses'),t=num(e,'ties');return w+l+t?(w+t/2)/(w+l+t):0};
- const tog=views.length?`<div class="chips" style="margin-bottom:4px">${views.map(x=>`<button class="chip ${x===v?'on':''}" data-sv="${x}">${x}</button>`).join('')}</div>`:'';
  return tog+gs.map(g=>{const es=g.standings.entries.slice().sort((a,b)=>pct(b)-pct(a)||num(b,'wins')-num(a,'wins'));const top=es[0];
   return `<div class="sec">${esc(g.name)}</div><div class="card" style="padding:4px 8px;overflow-x:auto"><table class="stand"><tr><th>Team</th>${cols.map(c=>`<th>${c[0]}</th>`).join('')}<th></th></tr>${es.map((e,i)=>`<tr><td style="white-space:nowrap">${v==='League'?`<span class="mut">${i+1}</span> `:''}${e.team.logos&&e.team.logos[0]?`<img src="${esc(e.team.logos[0].href)}" style="width:18px;height:18px;vertical-align:-4px" loading="lazy"> `:''}${tlink(lg.id,e.team.id,e.team.abbreviation||e.team.shortDisplayName)}</td>${cols.map(c=>`<td>${esc(c[1](e,top))}</td>`).join('')}<td><button class="star" data-fav='${esc(JSON.stringify({lg:lg.id,id:e.team.id,displayName:e.team.displayName,logo:e.team.logos&&e.team.logos[0]&&e.team.logos[0].href}))}'>${isFav(lg.id,e.team.id)?'★':'☆'}</button></td></tr>`).join('')}</table></div>`}).join('')}
 // ---- detail sheet
