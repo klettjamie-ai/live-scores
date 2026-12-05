@@ -62,7 +62,7 @@ function gameHTML(g){let h=`<div class="card game" data-g="${esc(g.lg.id)}|${esc
  g.teams.forEach(t=>{const lose=g.state==='post'&&g.teams.some(o=>o.win)&&!t.win;h+=`<div class="row ${lose?'lose':''}">${t.logo?`<img loading="lazy" src="${esc(t.logo)}" alt="" data-t="${esc(g.lg.id)}|${esc(t.id)}">`:''}<span class="n">${t.rank?`<span class="mut">${t.rank}</span> `:''}<span class="tl" data-t="${esc(g.lg.id)}|${esc(t.id)}">${esc(t.name)}</span>${isFav(g.lg.id,t.id)?' ⭐':''}<span class="rec">${esc(t.rec||'')}</span></span><span class="s">${g.state==='pre'?'':esc(t.score??'')}</span></div>`})
  if(g.note)h+=`<div class="mut" style="margin-top:3px">${esc(g.note)}</div>`;return h+'</div>'}
 const order={in:0,pre:1,post:2};
-async function scoreboard(lg,date,opts){opts=opts||{};const q=[];if(date)q.push('dates='+date);let filterTop=false;if(opts.group!=null){if(opts.group)q.push('groups='+opts.group)}else if(lg.id==='cfb'||lg.id==='cbb'){const c=confSel(lg);if(c==='top25'){q.push('groups='+(lg.id==='cfb'?'80':'50'));filterTop=true}else q.push('groups='+c)}q.push('limit=400');const d=await getJ(API+lg.path+'/scoreboard?'+q.join('&'),10e3);let gs=[].concat(...(d.events||[]).map(e=>norm(lg,e)));if(filterTop)gs=gs.filter(g=>g.teams.some(t=>t.rank));return gs}
+async function scoreboard(lg,date,opts){opts=opts||{};const q=[];if(date)q.push('dates='+date);let filterTop=false;if(opts.group!=null){if(opts.group)q.push('groups='+opts.group)}else if(lg.id==='cfb'||lg.id==='cbb'){const c=confSel(lg);if(c==='top25'){q.push('groups='+(lg.id==='cfb'?'80':'50'));filterTop=true}else q.push('groups='+c)}q.push('limit=400');const d=await getJ(API+lg.path+'/scoreboard?'+q.join('&'),opts.maxAge??(S.live?4e3:10e3));let gs=[].concat(...(d.events||[]).map(e=>norm(lg,e)));if(filterTop)gs=gs.filter(g=>g.teams.some(t=>t.rank));return gs}
 async function scoreboardFav(lg,date){if(lg.id==='cfb'){const[a,b]=await Promise.all([scoreboard(lg,date,{group:'80'}),scoreboard(lg,date,{group:'81'})]);const s=new Set();return a.concat(b).filter(g=>s.has(g.id)?false:s.add(g.id))}if(lg.id==='cbb')return scoreboard(lg,date,{group:'50'});return scoreboard(lg,date)}
 const GAMES={};
 // ---- views
@@ -218,14 +218,17 @@ function dvHTML(key){const V=DV[key],g=V.g,s=V.s;const c=s.header&&s.header.comp
  let h=`<div class="dv">`+dvHead(g,s,cps,c,state,live)+dvSituation(g,s,cps,live)+`<div class="tabs">${tabs.map(t=>`<button class="${t[0]===tab?'on':''}" data-dv="tab:${t[0]}">${t[1]}</button>`).join('')}</div>`;
  h+=tab==='plays'?dvPlays(g,s,cps,live,state,V,key):tab==='box'?dvBox(g,s,V):tab==='stats'?dvStats(g,s):dvInfo(g,s,cps);return h+'</div>'}
 function dvPaint(key,first){const V=DV[key];if(!V||!V.s||STACK[STACK.length-1]!==V.me)return;const sc=document.querySelector('#sheet .in'),y=first?(V.me._y||0):sc.scrollTop;
- let body;try{body=dvHTML(key)}catch(e){console.warn(e);body='<div class="empty">Couldn\'t show this game.</div>'}document.getElementById('sheetIn').innerHTML=top_()+body;sc.scrollTop=y}
+ let body;try{body=dvHTML(key)}catch(e){console.warn(e);body='<div class="empty">Couldn\'t show this game.</div>'}
+ const html=top_()+body;if(!first&&V._h===html)return;document.getElementById('sheetIn').innerHTML=html;V._h=html;sc.scrollTop=y}
 function dvSet(k,v){const key=DV.cur,V=DV[key];if(!V||!V.s)return;if(k==='tab'){V.tab=v;V.n=40}else if(k==='pf'){V.pf=v;V.n=40;ss('pf',v)}else if(k==='box')V.box=+v;else if(k==='more')V.n+=60;dvPaint(key)}
 function detail(key){openSheet(()=>detailView(key))}
-let dTimer;async function detailView(key,soft){clearTimeout(dTimer);const me=STACK[STACK.length-1];let g=GAMES[key];if(!g)return;const box=document.getElementById('sheetIn'),V=dvState(key);DV.cur=key;
+let dTimer,dBusy;async function detailView(key,soft){clearTimeout(dTimer);if(soft&&dBusy)return;const me=STACK[STACK.length-1];let g=GAMES[key];if(!g)return;const box=document.getElementById('sheetIn'),V=dvState(key);DV.cur=key;
+ dBusy=true;try{
  if(soft){try{const gs=await scoreboardFav(g.lg,S.date);gs.forEach(x=>GAMES[x.lg.id+'|'+x.id]=x);g=GAMES[key]||g}catch(e){}}
- if(!soft)box.innerHTML=top_()+'<div class="empty">Loading…</div>';let s;try{s=await getJ(API+g.lg.path+'/summary?event='+g.ev.id,g.state==='in'?4e3:10e3)}catch(e){box.innerHTML=top_()+'<div class="empty">Couldn\'t load game details. Check your connection.</div>';return}
+ if(!soft)box.innerHTML=top_()+'<div class="empty">Loading…</div>';let s;try{s=await getJ(API+g.lg.path+'/summary?event='+g.ev.id,soft?0:(g.state==='in'?4e3:10e3))}catch(e){if(!soft)box.innerHTML=top_()+'<div class="empty">Couldn\'t load game details. Check your connection.</div>';if(soft)dTimer=setTimeout(()=>{if(STACK[STACK.length-1]===me&&document.visibilityState==='visible')detailView(key,true)},5e3);return}
  if(STACK[STACK.length-1]!==me)return;V.s=s;V.g=g;V.me=me;dvPaint(key,!soft);
- const live=((s.header.competitions[0].status||{}).type||{}).state==='in';if(live)dTimer=setTimeout(()=>{if(STACK[STACK.length-1]===me&&document.visibilityState==='visible')detailView(key,true)},10e3)}
+ const live=((s.header.competitions[0].status||{}).type||{}).state==='in';if(live)dTimer=setTimeout(()=>{if(STACK[STACK.length-1]===me&&document.visibilityState==='visible')detailView(key,true)},5e3)
+ }finally{dBusy=false}}
 const STACK=[];function openSheet(fn){STACK.push(fn);document.getElementById('sheet').classList.add('on');fn()}
 function back(){STACK.pop();const f=STACK[STACK.length-1];f?f():closeSheet()}
 const top_=t=>`<button class="x" onclick="closeSheet()">✕</button>${STACK.length>1?'<button class="x" style="float:left;margin-right:8px" onclick="back()">‹</button>':''}`;
@@ -325,13 +328,15 @@ function header(){const chips=S.tab==='mine'?'<div class="chips"><button class="
  const cfs=(S.tab==='scores'&&CONF[S.lg])?`<div class="chips" id="cfs">${CONF[S.lg].map(([id,name])=>`<button class="chip ${confSel(LG[S.lg])===id?'on':''}" data-cf="${id}">${esc(name)}</button>`).join('')}</div>`:'';
  document.getElementById('hdr').innerHTML=chips+bar+cfs;
  document.getElementById('nav').innerHTML=TABS.map(t=>`<button class="${t[0]===S.tab?'on':''}" data-tab="${t[0]}"><b>${t[1]}</b>${t[2]}</button>`).join('');const on=document.querySelector('#lgs .on');on&&on.scrollIntoView({inline:'center',block:'nearest'});const onc=document.querySelector('#cfs .on');onc&&onc.scrollIntoView({inline:'center',block:'nearest'})}
-let seq=0;async function render(soft){const my=++seq;const app=document.getElementById('app');if(!soft){header();app.innerHTML='<div class="empty">Loading…</div>'}S.stale=null;
+let seq=0,rBusy=false,lastApp;async function render(soft){if(soft&&rBusy)return;const my=++seq;rBusy=true;const app=document.getElementById('app');if(!soft){header();app.innerHTML='<div class="empty">Loading…</div>';lastApp=null}S.stale=null;
  let h;try{h=await({mine:vMine,scores:vScores,news:vNews,stand:vStand}[S.tab])()}catch(e){h=`<div class="empty">⚠️ Couldn't load data${navigator.onLine?'':' — you\'re offline'}.<br><br><button class="chip" onclick="render()">Retry</button></div>`;S.live=false}
- if(my!==seq)return;if(S.stale)h=`<div class="banner">${navigator.onLine?'Connection problem':'Offline'} — showing data from ${ago(S.stale)}</div>`+h;
- const y=scrollY;app.innerHTML=h;if(soft)scrollTo(0,y);document.getElementById('pl').innerHTML=S.live&&(S.tab==='scores'||S.tab==='mine')?'<span class="pulse" title="Live"></span>':'';
+ try{if(my!==seq)return;if(S.stale)h=`<div class="banner">${navigator.onLine?'Connection problem':'Offline'} — showing data from ${ago(S.stale)}</div>`+h;
+ if(!soft||lastApp!==h){const y=scrollY;app.innerHTML=h;if(soft)scrollTo(0,y);lastApp=h}
+ document.getElementById('pl').innerHTML=S.live&&(S.tab==='scores'||S.tab==='mine')?'<span class="pulse" title="Live"></span>':'';
  document.getElementById('upd').textContent='Updated '+new Date().toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});prune();schedule()}
-let timer;function schedule(){clearTimeout(timer);if(document.visibilityState!=='visible')return;const ms=(S.tab==='scores'||S.tab==='mine')?(S.live?20e3:120e3):300e3;timer=setTimeout(()=>render(true),ms)}
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')render(true);else clearTimeout(timer)});
+ finally{if(my===seq)rBusy=false}}
+let timer;function schedule(){clearTimeout(timer);if(document.visibilityState!=='visible')return;const ms=(S.tab==='scores'||S.tab==='mine')?(S.live?5e3:120e3):300e3;timer=setTimeout(()=>render(true),ms)}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){render(true);if(STACK.length&&DV.cur)detailView(DV.cur,true)}else{clearTimeout(timer);clearTimeout(dTimer)}});
 addEventListener('online',()=>render(true));
 document.addEventListener('click',e=>{const t=e.target.closest('[data-sv],[data-src],[data-tab],[data-lg],[data-d],[data-cf],[data-g],[data-fav],[data-t],[data-p],[data-srch],[data-dv]');if(!t){if(e.target.id==='sheet')closeSheet();return}
  if(t.dataset.dv){const[a,b]=t.dataset.dv.split(':');dvSet(a,b);return}
