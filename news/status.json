@@ -1,10 +1,10 @@
 {
- "updated": "2026-12-07T04:41:42.831165+00:00",
+ "updated": "2026-12-07T16:25:15.113720+00:00",
  "sources": {
   "nfl": {
    "CBS Sports": 36,
    "Yahoo Sports": 40,
-   "Fox Sports": 8,
+   "Fox Sports": 15,
    "ProFootballTalk": 30,
    "The Athletic": 40,
    "SB Nation": 10
@@ -12,7 +12,7 @@
   "mlb": {
    "CBS Sports": 36,
    "Yahoo Sports": 40,
-   "Fox Sports": 0,
+   "Fox Sports": 30,
    "NBC Sports": 4,
    "The Athletic": 40,
    "SB Nation": 10,
