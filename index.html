@@ -31,6 +31,7 @@ table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:ta
 .dv .card{margin:0 0 12px}.dv .sec{margin:16px 0 8px}.gh{padding:12px 14px}.gst{display:flex;justify-content:space-between;gap:8px;font-size:13px;color:var(--mut);margin-bottom:8px}.gst .live{color:var(--live);font-weight:700}.gt{display:flex;align-items:center;gap:12px;padding:6px 0}.gt img{width:38px;height:38px;object-fit:contain;flex:none}.gn{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}.gn .tl{font-size:17px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.gsc{font-size:28px;font-weight:700;font-variant-numeric:tabular-nums;min-width:44px;text-align:right}.gt.lose .gn .tl,.gt.lose .gsc{color:var(--mut);font-weight:500}.gt .star{font-size:17px;padding:0 0 0 2px;color:var(--mut)}.lsc{margin-top:8px;border-top:1px solid var(--line);font-size:12px}.lsc td,.lsc th{padding:4px 2px;border-bottom:0;color:var(--mut);font-weight:500}.lsc td b{color:var(--tx)}.lsc td:first-child,.lsc th:first-child{width:44px}.sit{padding:12px 14px}.sit .sr{display:flex;justify-content:space-between;align-items:center;font-size:17px}.tabs{display:flex;position:sticky;top:-12px;z-index:2;background:var(--bg);margin:0 -14px 12px;padding:0 14px;border-bottom:1px solid var(--line)}.tabs button{flex:1;background:none;border:0;border-bottom:2px solid transparent;color:var(--mut);padding:12px 0 10px;font-size:14px;font-weight:600}.tabs button.on{color:var(--tx);border-bottom-color:var(--acc)}.seg{display:flex;background:var(--dim);border-radius:10px;padding:2px;margin-bottom:12px}.seg button{flex:1;border:0;background:none;color:var(--mut);padding:8px 4px;border-radius:8px;font-size:13px;font-weight:600}.seg button.on{background:var(--acc);color:var(--ink)}.dhd{margin:0 0 10px;padding:10px 12px;border:1px solid var(--line);border-radius:10px}.pl2{border-top:1px solid var(--line)}.pr{display:flex;gap:10px;padding:10px 4px;border-bottom:1px solid var(--line);align-items:flex-start}.pt{flex:none;width:64px;font-size:12px;color:var(--mut);line-height:1.35}.pt b{display:block;color:var(--tx);font-weight:600;white-space:nowrap}.px{flex:1;min-width:0;font-size:14px;line-height:1.35}.ps{font-weight:700;font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap}.pr.sc{background:var(--dim);border-left:3px solid var(--acc);padding-left:8px;border-bottom-color:transparent;margin:2px 0;border-radius:0 8px 8px 0}.ptag{display:inline-block;font-size:10px;font-weight:800;background:var(--acc);color:var(--ink);border-radius:4px;padding:1px 5px;margin-right:2px;vertical-align:1px}.more2{display:block;width:100%;margin-top:12px;text-align:center;padding:10px}
 .pl2.bk .pr.sc{background:none;border-left:0;padding-left:4px;margin:0;border-radius:0;border-bottom:1px solid var(--line)}.dv table td,.dv table th{white-space:nowrap}
 #lq{width:100%;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:inherit;font-size:16px;box-sizing:border-box;margin:2px 0 8px}.lrow{cursor:pointer;gap:10px}.lrow .lrk{width:22px;text-align:right;flex:none}.lrow img{width:32px;height:32px;border-radius:50%;object-fit:cover;background:var(--dim);flex:none}
+.ct{overflow-x:auto;-webkit-overflow-scrolling:touch}.ct table{width:max-content;min-width:100%}.ct th,.ct td{white-space:nowrap;padding:6px 7px}.ct th:first-child,.ct td:first-child{position:sticky;left:0;background:var(--card);z-index:1;box-shadow:1px 0 0 var(--line)}.ct td:first-child b{font-weight:600}.ct .ctm{margin-left:6px}.ct tr.tot td{font-weight:700;border-top:2px solid var(--line);border-bottom:0}.ct tr:last-child td{border-bottom:0}
 </style></head><body>
 <header><h1><span id="ttl">Sports</span><span id="pl"></span><span style="flex:1"></span><span id="upd" class="mut"></span></h1><div id="hdr"></div></header>
 <main id="app"></main><div id="sheet"><div class="in" id="sheetIn"></div></div>
@@ -304,6 +305,47 @@ async function teamView(lgId,id){const lg=LG[lgId],box=document.getElementById('
  const yr=sp.then(s=>s.yr);const lp=run('lead',yr.then(y=>teamLead(lg,id,y)));run('stats',yr.then(y=>teamStats(lg,id,y)));
  Promise.all([rp,lp]).then(async()=>{const miss=(P.lead||[]).map(x=>x.id).filter(i=>!(P.roster&&JSON.stringify(P.roster).includes('"id":"'+i+'"')));if(!miss.length)return;
   await Promise.all([...new Set(miss)].map(i=>getJ(WEB+lg.path+'/athletes/'+i,86400e3).then(a=>{P.names[i]=a.athlete&&a.athlete.displayName}).catch(()=>{})));paint()})}
+// ---- career stats
+const carTeam=(d,r)=>{if(/totals/i.test(r.teamSlug||'')||/totals/i.test(r.displayName||''))return 'TOT';const t=(d.teams||{})[r.teamSlug]||(d.teams||{})[String(r.teamId)];return t&&typeof t==='object'?(t.abbreviation||t.shortDisplayName||''):(typeof t==='string'?t:'')};
+function carTable(d,c,cols,sumLabel,sum){const L=(c.labels||[]).map(l=>String(l).trim()),ix=cols.map(([l])=>L.indexOf(l)),use=cols.map((x,i)=>[x,ix[i]]).filter(x=>x[1]>=0);
+ const rows=(c.statistics||[]).slice().reverse();if(!rows.length||!use.length)return '';
+ const cell=(arr,i)=>esc(arr&&arr[i]!=null&&arr[i]!==''?arr[i]:'–');
+ let h=`<div class="card ct" style="padding:2px 6px"><table><tr><th>Season</th>${use.map(([x])=>`<th>${esc(x[1]||x[0])}</th>`).join('')}</tr>`;
+ h+=rows.map(r=>`<tr><td><b>${esc((r.season||{}).displayName||'')}</b><span class="mut sm ctm">${esc(carTeam(d,r))}</span></td>${use.map(([,i])=>`<td>${cell(r.stats,i)}</td>`).join('')}</tr>`).join('');
+ if(sum&&sum.length)h+=`<tr class="tot"><td>${esc(sumLabel)}</td>${use.map(([,i])=>`<td>${cell(sum,i)}</td>`).join('')}</tr>`;
+ return h+'</table></div>'}
+const CB=[['GP'],['MIN'],['PTS'],['REB'],['AST'],['STL'],['BLK'],['FG%'],['3P%'],['FT%']];
+const MB=[['GP','G'],['AB'],['H'],['HR'],['RBI'],['SB'],['AVG'],['OBP'],['SLG'],['OPS']];
+const MP=[['W'],['L'],['ERA'],['GP','G'],['GS'],['IP'],['K','SO'],['WHIP'],['SV']];
+const FC={passing:['Passing',[['GP'],['CMP'],['ATT'],['CMP%'],['YDS'],['TD'],['INT'],['RTG']]],rushing:['Rushing',[['GP'],['CAR'],['YDS'],['AVG'],['TD'],['LNG']]],receiving:['Receiving',[['GP'],['REC'],['TGTS'],['YDS'],['AVG'],['TD']]],defensive:['Defense',[['GP'],['TOT'],['SOLO'],['AST'],['SACK'],['FF'],['INT'],['PD']]],kicking:['Kicking',[['GP'],['FG'],['FG%'],['LNG'],['XPM'],['XPA'],['PTS']]],punting:['Punting',[['GP'],['PUNTS'],['AVG'],['LNG'],['IN 20'],['TB']]],scoring:['Scoring',[['GP'],['TD'],['FG'],['PAT'],['PTS']]]};
+function carPos(d){for(const c of d.categories||[])for(const r of c.statistics||[])if(r.position)return String(r.position).toUpperCase();return ''}
+function carFootOrder(pos,cats){const has=n=>cats.some(c=>c.name===n&&(c.statistics||[]).length);
+ if(pos==='QB')return ['passing','rushing'];
+ if(/^(RB|FB|HB)$/.test(pos))return ['rushing','receiving'];
+ if(/^(WR|TE)$/.test(pos))return ['receiving','rushing'];
+ if(/^(PK|K)$/.test(pos))return ['kicking'];
+ if(pos==='P')return ['punting'];
+ if(/^(DE|DT|NT|DL|LB|ILB|OLB|MLB|CB|S|SS|FS|DB|SAF)$/.test(pos))return ['defensive'];
+ if(/^(C|G|OG|OT|OL|T|LS)$/.test(pos))return has('scoring')?['scoring']:[];
+ return ['passing','rushing','receiving','defensive','kicking','punting'].filter(has)}
+function careerHTML(lg,p,d,dp){const sp=lg.path.split('/')[0];let h='';
+ try{
+ if(!d||!(d.categories||[]).length)return '<div class="sec">Career stats</div><div class="mut card">Career stats unavailable.</div>';
+ const cats=d.categories,find=n=>cats.find(c=>c.name===n&&(c.statistics||[]).length);
+ if(sp==='basketball'){const a=find('averages'),t=find('totals');
+  if(a){const tb=carTable(d,a,CB,'Career avg',a.totals);if(tb)h+='<div class="sec">Career · per game</div>'+tb}
+  if(t){const tb=carTable(d,t,[['PTS'],['REB'],['AST'],['STL'],['BLK'],['FG%'],['3P%'],['FT%']],'Career total',t.totals);if(tb)h+='<div class="sec">Career · totals</div>'+tb}}
+ else if(sp==='baseball'){const b=find('career-batting'),pp=(dp&&(dp.categories||[]).find(c=>c.name==='pitching'&&(c.statistics||[]).length))||find('pitching');
+  if(b){const tb=carTable(d,b,MB,'Career',b.totals);if(tb)h+='<div class="sec">Career · batting</div>'+tb}
+  if(pp){const tb=carTable(dp&&(dp.categories||[]).includes(pp)?dp:d,pp,MP,'Career',pp.totals);if(tb)h+='<div class="sec">Career · pitching</div>'+tb}}
+ else{const pos=carPos(d)||String(p.position&&p.position.abbreviation||'').toUpperCase();
+  carFootOrder(pos,cats).forEach(n=>{const c=find(n);if(!c)return;const [lab,cols]=FC[n]||[c.displayName||n,(c.labels||[]).map(l=>[String(l).trim()])];const tb=carTable(d,c,cols,'Career',c.totals);if(tb)h+=`<div class="sec">Career · ${esc(lab)}</div>`+tb})}
+ }catch(e){console.warn(e);h=''}
+ return h?'<div class="mut sm" style="margin:14px 0 -6px">Regular season · newest first</div>'+h:'<div class="sec">Career stats</div><div class="mut card">Career stats unavailable.</div>'}
+async function careerFor(lg,id,p){const base=WEB+lg.path+'/athletes/'+id+'/stats';
+ try{const d=await getJ(base,6*3600e3);let dp=null;
+  const pab=String(p.position&&p.position.abbreviation||'').toUpperCase();if(lg.path.split('/')[0]==='baseball'&&/^(DH|TWP|P|SP|RP)$/.test(pab)&&!(d.categories||[]).some(c=>c.name==='pitching')){try{dp=await getJ(base+'?category=pitching',6*3600e3)}catch(e){}}
+  return careerHTML(lg,p,d,dp)}catch(e){return '<div class="sec">Career stats</div><div class="mut card">Career stats unavailable.</div>'}}
 async function playerView(lgId,id){const lg=LG[lgId],box=document.getElementById('sheetIn');let h=top_();box.innerHTML=h+'<div class="empty">Loading…</div>';
  let a,o;try{[a,o]=await Promise.all([getJ(WEB+lg.path+'/athletes/'+id,3600e3),getJ(WEB+lg.path+'/athletes/'+id+'/overview',600e3).catch(()=>({}))])}catch(e){box.innerHTML=h+'<div class="empty">Couldn\'t load player.</div>';return}
  const p=a.athlete||{};h+=`<div class="row">${p.headshot?`<img src="${esc(p.headshot.href)}" style="width:64px;height:64px;border-radius:50%;object-fit:cover;background:var(--dim)" alt="">`:''}<div class="n"><h2 style="margin:4px 0">${esc(p.displayName)}</h2><div class="mut">${esc([p.jersey&&'#'+p.jersey,p.position&&p.position.displayName,p.team&&p.team.displayName].filter(Boolean).join(' · '))}</div><div class="mut">${esc([p.displayHeight,p.displayWeight,p.age&&'Age '+p.age,p.displayExperience||p.experience&&p.experience.displayValue].filter(Boolean).join(' · '))}</div></div></div>`;
@@ -313,6 +355,7 @@ async function playerView(lgId,id){const lg=LG[lgId],box=document.getElementById
  try{const GL=o.gameLog||{},EV=GL.events||{},gs=(GL.statistics||[]).filter(c=>c&&c.labels&&c.events&&c.events.length);
  if(gs.length){h+='<div class="sec">Recent games</div>'+gs.map(gl=>`<div class="card" style="padding:4px 8px;overflow-x:auto">${gs.length>1?`<b>${esc(gl.displayName||'')}</b>`:''}<table><tr><th></th>${gl.labels.map(l=>`<th>${esc(l)}</th>`).join('')}</tr>${gl.events.slice(0,10).map(e=>{const ev=EV[e.eventId]||{},op=ev.opponent||{};const lab=[ev.gameDate&&dt(ev.gameDate),(ev.atVs||'')+' '+(op.abbreviation||''),ev.gameResult&&(ev.gameResult+' '+(ev.score||''))].filter(x=>x&&x.trim()).join(' ');return `<tr><td style="white-space:nowrap">${esc(lab)}</td>${(e.stats||[]).map(v=>`<td>${esc(v)}</td>`).join('')}</tr>`}).join('')}</table></div>`).join('')}
  else h+='<div class="mut card">No recent game log available.</div>'}catch(e){}
+ h+=await careerFor(lg,id,p);
  box.innerHTML=h}
 
 const LC={nba:[['pointsPerGame','Points / game','PPG','points pts scoring'],['reboundsPerGame','Rebounds / game','RPG','rebounds boards reb'],['assistsPerGame','Assists / game','APG','assists ast'],['stealsPerGame','Steals / game','SPG','steals stl'],['blocksPerGame','Blocks / game','BPG','blocks blk'],['3PointsMadePerGame','3-pointers / game','3PM','threes 3s 3-pointers 3pt'],['fieldGoalPercentage','Field goal %','FG%','fg shooting'],['3PointPct','3-point %','3P%','three 3pt'],['FreeThrowPct','Free throw %','FT%','free throws']],
