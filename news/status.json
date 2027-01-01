@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-31T19:55:12.745815+00:00",
+ "updated": "2027-01-01T01:19:42.316178+00:00",
  "sources": {
   "nfl": {
    "CBS Sports": 36,
@@ -28,7 +28,7 @@
   "cfb": {
    "CBS Sports": 36,
    "Yahoo Sports": 40,
-   "Fox Sports": 26,
+   "Fox Sports": 24,
    "The Athletic": 40,
    "SB Nation": 10,
    "NCAA.com": 20
